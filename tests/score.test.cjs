@@ -92,3 +92,46 @@ test('A-K-Q sequence beats K-Q-J, and sequence ranks beat colour', () => {
   assert.ok(compare(akq, kqj) > 0);
   assert.ok(compare(kqj, color) > 0);
 });
+
+
+test('ranking tie-breaks compare the strongest card values, independent of card order', () => {
+  const trailAces = hand([[14, '♠'], [14, '♥'], [14, '♦']]);
+  const trailKings = hand([[13, '♠'], [13, '♥'], [13, '♦']]);
+  const pureSequenceNineHigh = hand([[9, '♠'], [8, '♠'], [7, '♠']]);
+  const pureSequenceEightHigh = hand([[8, '♥'], [7, '♥'], [6, '♥']]);
+  const colourAceHigh = hand([[14, '♦'], [9, '♦'], [3, '♦']]);
+  const colourAceLowerSecond = hand([[14, '♣'], [8, '♣'], [3, '♣']]);
+  assert.ok(compare(trailAces, trailKings) > 0);
+  assert.ok(compare(pureSequenceNineHigh, pureSequenceEightHigh) > 0);
+  assert.ok(compare(colourAceHigh, colourAceLowerSecond) > 0);
+  assert.equal(compare(hand([[14, '♠'], [9, '♥'], [3, '♦']]), hand([[3, '♣'], [14, '♦'], [9, '♠']])), 0);
+});
+
+test('sequence boundaries and ace-low special sequence are ranked consistently', () => {
+  const aceKingQueen = hand([[14, '♠'], [13, '♥'], [12, '♦']]);
+  const aceThreeTwo = hand([[14, '♣'], [3, '♥'], [2, '♦']]);
+  const kingQueenJack = hand([[13, '♠'], [12, '♥'], [11, '♦']]);
+  const fourThreeTwo = hand([[4, '♠'], [3, '♥'], [2, '♦']]);
+  assert.ok(compare(aceKingQueen, aceThreeTwo) > 0);
+  assert.ok(compare(aceThreeTwo, kingQueenJack) > 0);
+  assert.ok(compare(kingQueenJack, fourThreeTwo) > 0);
+  assert.equal(compare(hand([[2, '♠'], [3, '♥'], [4, '♦']]), fourThreeTwo), 0);
+});
+
+test('all 22,100 three-card combinations from a standard deck receive a valid category', () => {
+  const deck = [];
+  for (const suit of ['♠', '♥', '♦', '♣']) {
+    for (let value = 2; value <= 14; value++) deck.push({ v: value, s: suit });
+  }
+  let combinations = 0;
+  for (let i = 0; i < deck.length - 2; i++) {
+    for (let j = i + 1; j < deck.length - 1; j++) {
+      for (let k = j + 1; k < deck.length; k++) {
+        const result = score([deck[i], deck[j], deck[k]]);
+        assert.ok(result[0] >= 1 && result[0] <= 6, 'valid hand must have a category');
+        combinations++;
+      }
+    }
+  }
+  assert.equal(combinations, 22100);
+});
