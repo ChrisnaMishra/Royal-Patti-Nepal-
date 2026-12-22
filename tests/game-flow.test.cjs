@@ -57,7 +57,7 @@ function bootGame(storage = new Map()) {
     console
   };
   vm.createContext(context);
-  vm.runInContext(inlineScript + '\nthis.__state = () => ({chips, played, wins, round, finished, myCards, botHands});', context);
+  vm.runInContext(inlineScript + '\nthis.__state = () => ({chips, played, wins, round, finished, myCards, botHands, deck});', context);
   return { context, get: getElementById, state: () => context.__state() };
 }
 
@@ -191,4 +191,19 @@ test('logging out does not reopen the previous guest session on reload', () => {
   const reloaded = bootGame(storage);
   assert.equal(reloaded.get('welcomeTitle').textContent, '');
   assert.equal(JSON.parse(storage.get('royalPattiProfile')).hasProfile, false);
+});
+
+
+test('a dealt round uses twelve distinct physical cards from a standard 52-card deck', () => {
+  const game = bootGame();
+  game.get('guestBtn').onclick();
+  game.get('startBtn').onclick();
+  const state = game.state();
+  const dealt = [...state.myCards, ...state.botHands.flat()];
+  const physicalCards = dealt.map(card => card.v + ':' + card.s);
+  assert.equal(state.deck.length, 40);
+  assert.equal(dealt.length, 12);
+  assert.equal(new Set(physicalCards).size, 12);
+  assert.ok(dealt.every(card => Number.isInteger(card.v) && card.v >= 2 && card.v <= 14));
+  assert.ok(dealt.every(card => ['♠', '♥', '♦', '♣'].includes(card.s)));
 });
