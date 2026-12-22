@@ -31,7 +31,7 @@ class FakeElement {
   close() { this.open = false; }
 }
 
-function bootGame() {
+function bootGame(storage = new Map()) {
   const elements = new Map();
   const getElementById = id => {
     if (!elements.has(id)) elements.set(id, new FakeElement(id));
@@ -44,6 +44,11 @@ function bootGame() {
   const context = {
     document,
     navigator: {},
+    localStorage: {
+      getItem: key => storage.has(key) ? storage.get(key) : null,
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: key => storage.delete(key)
+    },
     Math,
     Number,
     Array,
@@ -139,4 +144,51 @@ test('practice bonus is reflected in both displayed balances', () => {
   assert.equal(game.get('chipCount').textContent, '1,100');
   assert.equal(game.get('lobbyChips').textContent, '1,100');
   assert.equal(game.get('bonusBtn').disabled, true);
+});
+
+
+test('guest profile, practice points, and statistics survive a reload', () => {
+  const storage = new Map();
+  const first = bootGame(storage);
+  first.get('playerName').value = 'Krishna';
+  first.get('guestBtn').onclick();
+  first.get('startBtn').onclick();
+  first.get('playBtn').onclick();
+
+  const saved = JSON.parse(storage.get('royalPattiProfile'));
+  assert.equal(saved.player, 'Krishna');
+  assert.equal(saved.played, 1);
+  assert.equal(saved.hasProfile, true);
+
+  const reloaded = bootGame(storage);
+  const restored = reloaded.state();
+  assert.equal(restored.chips, saved.chips);
+  assert.equal(restored.played, 1);
+  assert.equal(restored.wins, saved.wins);
+  assert.equal(reloaded.get('welcomeTitle').textContent, 'Welcome, Krishna');
+});
+
+test('daily reward remains claimed after a reload', () => {
+  const storage = new Map();
+  const first = bootGame(storage);
+  first.get('guestBtn').onclick();
+  first.get('bonusBtn').onclick();
+  assert.equal(first.state().chips, 1100);
+
+  const reloaded = bootGame(storage);
+  assert.equal(reloaded.state().chips, 1100);
+  assert.equal(reloaded.get('bonusBtn').disabled, true);
+  assert.equal(reloaded.get('bonusBtn').textContent, 'BONUS CLAIMED');
+});
+
+test('logging out does not reopen the previous guest session on reload', () => {
+  const storage = new Map();
+  const first = bootGame(storage);
+  first.get('playerName').value = 'Guest One';
+  first.get('guestBtn').onclick();
+  first.get('logoutBtn').onclick();
+
+  const reloaded = bootGame(storage);
+  assert.equal(reloaded.get('welcomeTitle').textContent, '');
+  assert.equal(JSON.parse(storage.get('royalPattiProfile')).hasProfile, false);
 });
